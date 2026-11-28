@@ -1,5 +1,10 @@
 {
   type ? "mixed",
+  # The PDK: sky130A or asap7. Empty: a `PDK=<name>` line in project.cfg at the project
+  # root, else sky130A. ./env.sh passes its second argument here.
+  pdk ? "",
+  # OSNAP7 development only: a local OSNAP7 checkout to use instead of the pinned release.
+  osnap7 ? "",
   pkgs ?
     import (builtins.fetchTarball "https://github.com/NixOS/nixpkgs/archive/nixos-25.11.tar.gz")
       { },
@@ -15,6 +20,51 @@ let
 
   useAnalog = type == "analog" || type == "mixed";
   useDigital = type == "digital" || type == "mixed";
+
+  # === PDK selection ===
+  # The pdk argument, else the first `PDK=<name>` line of project.cfg, else sky130A.
+  # ASAP7 (from OSNAP7, see osnap7.nix) is for schematics and simulation only.
+  inherit (pkgs) lib;
+  projectCfg = ../../project.cfg;
+  cfgMatch = lib.findFirst (m: m != null) null (
+    map (line: builtins.match "[[:space:]]*PDK[[:space:]]*=[[:space:]]*([^[:space:]#]+).*" line) (
+      lib.splitString "\n" (builtins.readFile projectCfg)
+    )
+  );
+  cfgPdk = if builtins.pathExists projectCfg && cfgMatch != null then builtins.head cfgMatch else "";
+  pdkName =
+    if pdk != "" then
+      pdk
+    else if cfgPdk != "" then
+      cfgPdk
+    else
+      "sky130A";
+  useAsap7 = pdkName == "asap7";
+  # Evaluated, and OSNAP7 fetched, only when the project uses ASAP7.
+  osnap7Pdk = import ./osnap7.nix {
+    inherit pkgs;
+    src = osnap7;
+  };
+  # Shell-hook additions for ASAP7. They are appended to existing lines below and are empty
+  # for sky130, so a sky130 shell is exactly the shell it was before ASAP7 support.
+  asap7Hook = lib.optionalString useAsap7 ''
+
+    # === ASAP7 (OSNAP7) ===
+    # Only after volare: volare installs into $PDK_ROOT, and the cleanup above deletes
+    # ~/.volare when $PDK_ROOT/$PDK is missing. sky130 stays installed; re-enter the shell
+    # without asap7 to switch back.
+    export PDK_ROOT="${osnap7Pdk}"
+    export PDK="asap7"
+    export ASAP7_MODELS="$PDK_ROOT/asap7/libs.tech/ngspice"'';
+  asap7Summary =
+    lib.optionalString useAsap7 ''
+
+      echo "  - ASAP7 models: $ASAP7_MODELS (OSNAP7: schematics and simulation only, no layout)"''
+    + lib.optionalString (useAsap7 && type == "mixed") ''
+
+      echo ""
+      echo "⚠️  ASAP7 in a mixed project: the digital targets (OpenLane, cocotb) need sky130."
+      echo "   For digital work, re-enter with: ./env.sh mixed sky130A"'';
 
   commonPackages = with pkgs; [
     # Builds
@@ -56,6 +106,13 @@ let
   ];
 
 in
+assert lib.assertMsg (builtins.elem pdkName [
+  "sky130A"
+  "asap7"
+]) "PDK must be sky130A or asap7 (./env.sh's second argument, or PDK= in project.cfg), not '${pdkName}'";
+assert lib.assertMsg (
+  !(useAsap7 && type == "digital")
+) "ASAP7 has no digital flow (no OpenLane support, no standard cells): a digital project needs sky130A";
 pkgs.mkShell {
   name = "eda-env";
 
@@ -115,7 +172,7 @@ pkgs.mkShell {
     fi
 
     # Enable the PDK with volare
-    volare enable --pdk sky130 "$PDK_VERSION"
+    volare enable --pdk sky130 "$PDK_VERSION"${asap7Hook}
 
     # === Mode Specific Hooks ===
     ${if useAnalog then analog.shellHook else ""}
@@ -141,7 +198,7 @@ pkgs.mkShell {
       echo "  - openlane: $(openlane --version 2>/dev/null || echo 'not found')"
     fi
 
-    echo "  - PDK: $PDK in $PDK_ROOT"
+    echo "  - PDK: $PDK in $PDK_ROOT"${asap7Summary}
     echo ""
   '';
 }

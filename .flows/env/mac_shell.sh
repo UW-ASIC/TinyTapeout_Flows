@@ -33,6 +33,10 @@ else
     fi
 fi
 
+# --- PDK Argument (sky130A/asap7; default: project.cfg, else sky130A) ---
+PDK_ARG=""
+if [ -n "$2" ]; then PDK_ARG="--argstr pdk $2"; fi
+
 # --- Helper Function ---
 install_with_brew() {
     local pkg="$1"
@@ -155,4 +159,4 @@ docker run $DOCKER_PLATFORM $DOCKER_SECURITY_OPT -it --rm \
     -v "$HOME/.cache/nix:/root/.cache/nix" \
     -v "$HOME/.volare:/root/.volare" \
     --name $CONTAINER_NAME \
-    $IMAGE_NAME nix-shell .flows/env/shell.nix $TYPE_ARG --extra-experimental-features flakes
+    $IMAGE_NAME nix-shell .flows/env/shell.nix $TYPE_ARG $PDK_ARG --extra-experimental-features flakes

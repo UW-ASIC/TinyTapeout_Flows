@@ -49,4 +49,20 @@ cd .flows/analog/build/validation
 make drc
 make lvs
 \`\`\`
+
+## ASAP7 (7 nm, schematics and simulation)
+The shell uses SkyWater sky130 by default. For learning FinFET design, a project can switch to [ASAP7](https://github.com/The-OpenROAD-Project/asap7_pdk_r1p7), a predictive 7 nm PDK, through [OSNAP7](https://github.com/sunezh/OSNAP7). The shell fetches OSNAP7 itself, on Linux and in the macOS container alike.
+
+\`\`\`bash
+echo "PDK=asap7" > project.cfg   # once, at the project root; commit it with the project
+./env.sh                         # or, for one run without the file: ./env.sh analog asap7
+\`\`\`
+
+*   **Symbols**: place transistors from \`asap7/\` (e.g. \`asap7/nmos_rvt.sym\`) and exactly one \`asap7/corner.sym\` per testbench; examples are in \`asap7_tests/\`.
+*   **Hand-written netlists** for \`make spice\`: \`.lib "$ASAP7_MODELS/asap7.lib" tt\`, with \`N\`-prefixed transistors, e.g. \`N1 out in 0 0 nmos_rvt l=20n nfin=2\`.
+*   **What works**: schematics, Xschem's Simulate, and \`make spice\`.
+*   **What doesn't**: layout, DRC, LVS and TinyTapeout submission (ASAP7 cannot be fabricated), the digital flow, and \`make sim\` while SpiceRack is unavailable. A mixed project gets a warning, and a digital-only one is refused.
+*   **Back to sky130**: remove the line from \`project.cfg\`, or run \`./env.sh analog sky130A\`. sky130 stays installed.
+
+Details, devices and limitations: the [OSNAP7 README](https://github.com/sunezh/OSNAP7#readme).
 `

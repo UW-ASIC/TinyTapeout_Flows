@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+#   ./env.sh [type] [pdk]
+#   type  analog, digital or mixed (default: detected from the analog/ and digital/ folders)
+#   pdk   sky130A or asap7 (default: PDK=<name> in project.cfg, else sky130A)
 set -e
 
 OS="$(uname -s)"
@@ -6,7 +9,7 @@ OS="$(uname -s)"
 # macOS
 if [ "$OS" = "Darwin" ]; then
     echo "🍎 macOS detected. Running mac_shell.sh..."
-    ./.flows/env/mac_shell.sh "$1"
+    ./.flows/env/mac_shell.sh "$1" "$2"
 # Linux/WSL
 elif [ "$OS" = "Linux" ]; then
     echo "Linux/WSL detected. Running nix-shell..."
@@ -61,7 +64,11 @@ elif [ "$OS" = "Linux" ]; then
         fi
     fi
 
-    nix-shell .flows/env/shell.nix $TYPE_ARG --extra-experimental-features flakes
+    # The second argument picks the PDK for this run (overriding project.cfg).
+    PDK_ARG=""
+    if [ -n "$2" ]; then PDK_ARG="--argstr pdk $2"; fi
+
+    nix-shell .flows/env/shell.nix $TYPE_ARG $PDK_ARG --extra-experimental-features flakes
 else
     echo "❌ Unsupported OS: $OS"
     exit 1

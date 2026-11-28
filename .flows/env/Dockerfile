@@ -14,7 +14,8 @@ RUN nix-env -iA nixpkgs.bash nixpkgs.cachix
 RUN cachix use omarsiwy
 
 WORKDIR /workspace
-COPY shell.nix Analog.nix Digital.nix /workspace/
+# osnap7.nix too: shell.nix refers to it (it is only evaluated when a project uses ASAP7).
+COPY shell.nix Analog.nix Digital.nix osnap7.nix /workspace/
 
 ENV QT_X11_NO_MITSHM=1
 
