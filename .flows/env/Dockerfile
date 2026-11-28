@@ -3,8 +3,8 @@ FROM nixos/nix:latest
 # Enable flakes
 RUN echo "experimental-features = nix-command flakes" >> /etc/nix/nix.conf
 
-# 🔴 Disable sandbox (required for macOS + QEMU)
-ENV NIX_CONFIG="sandbox = false"
+# 🔴 Required for macOS + QEMU. The sandbox is already off in the base image's nix.conf
+# (a second ENV NIX_CONFIG line would replace this one, not add to it).
 ENV NIX_CONFIG="filter-syscalls = false"
 
 # Install basic utilities

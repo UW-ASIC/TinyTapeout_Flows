@@ -76,6 +76,14 @@ pkgs.mkShell {
     export CXX="ccache g++"
     export CCACHE_DIR="$PROJECT_ROOT/.tools/ccache"
 
+    # === Fonts ===
+    # GUI tools find fonts through fontconfig. The Docker image (nixos/nix, used on macOS)
+    # has no /etc/fonts, so Xschem prints "Fontconfig error" and finds no fonts there:
+    # point fontconfig at the fonts above. Systems with their own fontconfig setup keep it.
+    if [ -z "$FONTCONFIG_FILE" ] && [ ! -e /etc/fonts/fonts.conf ]; then
+      export FONTCONFIG_FILE="${pkgs.makeFontsConf { fontDirectories = [ pkgs.dejavu_fonts pkgs.liberation_ttf ]; }}"
+    fi
+
     # === PDK Configuration ===
     export PDK="sky130A"
     export PDK_VERSION="fa87f8f4bbcc7255b6f0c0fb506960f531ae2392"

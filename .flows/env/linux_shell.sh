@@ -75,4 +75,4 @@ docker run -it --rm \
     -v "$(pwd):/workspace" \
     -v "$HOME/.volare:/root/.volare" \
     --name $CONTAINER_NAME \
-    $IMAGE_NAME nix-shell /nix-env/shell.nix $TYPE_ARG --extra-experimental-features flakes
+    $IMAGE_NAME nix-shell .flows/env/shell.nix $TYPE_ARG --extra-experimental-features flakes
