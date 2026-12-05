@@ -13,6 +13,11 @@ TOP_LAYOUT = @BLOCK_NAME@
 # Set with: make AddAnalogBlock BLOCK_NAME=ota DEPENDS="bandgap diffpair"
 DEPENDS = @BLOCK_DEPENDS@
 
+# Ground/substrate net name in the schematic, for KLayout LVS (`make -C build/validation
+# lvs` and the Tools > LVS menu entry). Tiny Tapeout's top level calls it VGND:
+# `make init_tinytapeout` (build/layout), which makes a block that top level, sets it.
+LVS_SUB = VSS
+
 # Simulator for `make -C build/sim`. ngspice is the one to trust for anything headed
 # to silicon; vacask is the Verilog-A path, espice the faster-but-pre-release one.
 BACKEND ?= ngspice

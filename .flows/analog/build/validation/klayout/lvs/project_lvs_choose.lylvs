@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<klayout-macro>
+ <description>Project LVS: choose schematic...</description>
+ <version/>
+ <category>lvs</category>
+ <prolog/>
+ <epilog/>
+ <doc/>
+ <autorun>false</autorun>
+ <autorun-early>false</autorun-early>
+ <shortcut/>
+ <show-in-menu>true</show-in-menu>
+ <group-name>lvs_scripts</group-name>
+ <menu-path>tools_menu.lvs.end</menu-path>
+ <interpreter>dsl</interpreter>
+ <dsl-interpreter-name>lvs-dsl-xml</dsl-interpreter-name>
+ <text>
+# Tools > LVS > Project LVS: choose schematic...
+# Compares the cell in the current view with a schematic picked from a list of
+# schematics/*.sch, e.g. a sub-block's layout cell with the sub-block's schematic.
+#
+# The code is in build/validation/lvs_menu.rb, shared by both Project LVS entries.
+# This menu entry comes from build/validation/klayout being on KLAYOUT_PATH, which
+# `make layout` (build/layout) and `make drc_view` / `make lvs_view` set up.
+prj_choose = true
+prj_lib = ENV["KLAYOUT_PATH"].to_s.split(":").map { |p| File.expand_path("../lvs_menu.rb", p) }.find { |f| File.exist?(f) }
+raise "build/validation/lvs_menu.rb not found. Start KLayout with make layout." unless prj_lib
+instance_eval(File.read(prj_lib), prj_lib)
+</text>
+</klayout-macro>

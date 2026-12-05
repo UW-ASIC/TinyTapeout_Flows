@@ -10,3 +10,6 @@ Thumbs.db
 .venv/
 .tools/
 .tmp/
+
+# DRC/LVS reports (build/validation, `make drc` / `make lvs`)
+analog/*/build/validation/reports/

@@ -8,6 +8,16 @@ KLAYOUT = klayout
 LAYOUT_DIR := $(shell cd ../../layout && pwd)
 BUILD_DIR := $(shell pwd)
 
+# KLayout with the project's DRC/LVS menu entries (Tools > DRC / Tools > LVS).
+# build/validation/klayout is appended to KLAYOUT_PATH so KLayout finds the
+# menu scripts there; the -rd values tell them where reports go, which cell and
+# schematic to compare and the substrate net name. See build/validation/README.md.
+LVS_SUB ?= VSS
+VALIDATION_DIR := $(abspath ../validation)
+KLAYOUT_GUI = KLAYOUT_PATH="$$KLAYOUT_PATH:$(VALIDATION_DIR)/klayout" $(KLAYOUT) \
+	-rd validation_dir=$(VALIDATION_DIR) -rd top_layout=$(TOP_LAYOUT) \
+	-rd top_schematic=$(TOP_SCHEMATIC) -rd lvs_sub=$(LVS_SUB)
+
 # Ensure PDK_ROOT is set
 ifndef PDK_ROOT
 $(error PDK_ROOT is not set. Please run from nix-shell)
@@ -38,7 +48,12 @@ PHILIS_PDK_DIR ?= $(shell d=$$(command -v $(PHILIS) 2>/dev/null) && \
 	echo "$$(dirname $$(dirname $$(readlink -f $$d)))/share/philis/pdks")
 PHILIS_PDK ?= $(PHILIS_PDK_DIR)/sky130.json
 
-.PHONY: layout mag2gds init_tinytapeout clean pnr
+.PHONY: layout open_klayout mag2gds init_tinytapeout clean pnr
+
+# init_tinytapeout makes this block the Tiny Tapeout top level, whose ground net is
+# VGND, so it also sets LVS_SUB = VGND in ../config.mk (the net KLayout LVS names
+# the substrate after; see build/validation/README.md).
+LVS_SUB_LINE = ^[[:space:]]*LVS_SUB[[:space:]]*[:?]\{0,1\}=
 
 init_tinytapeout:
 	@echo "Initializing TinyTapeout template..."
@@ -50,7 +65,25 @@ init_tinytapeout:
 	@echo "TinyTapeout template initialized: ../../layout/$(TOP_LAYOUT).mag"
 	@echo "Converting to GDS for KLayout..."
 	@$(MAKE) mag2gds
+	@if grep -q '$(LVS_SUB_LINE)' ../config.mk; then \
+		sed 's/$(LVS_SUB_LINE).*/LVS_SUB = VGND/' ../config.mk > ../config.mk.tmp \
+			&& mv ../config.mk.tmp ../config.mk; \
+	else \
+		printf '\n# Ground net for KLayout LVS (set by make init_tinytapeout: Tiny Tapeout calls it VGND).\nLVS_SUB = VGND\n' \
+			>> ../config.mk; \
+	fi
+	@echo "Set LVS_SUB = VGND in build/config.mk: Tiny Tapeout's ground net, for LVS."
 	@echo "Setup complete!"
+
+# Opens the layout in KLayout. `make layout` runs it as a separate make so that it
+# reads ../config.mk again: init_tinytapeout, run from the prompt above, may have
+# just changed LVS_SUB there.
+open_klayout:
+	@if [ -f ../../layout/$(TOP_LAYOUT).gds ]; then \
+		$(KLAYOUT_GUI) -e ../../layout/$(TOP_LAYOUT).gds; \
+	else \
+		$(KLAYOUT_GUI) -e; \
+	fi
 
 # Convert .mag to .gds (if you have legacy Magic files)
 mag2gds:
@@ -86,11 +119,7 @@ layout:
 			fi; \
 		fi; \
 	fi
-	@if [ -f ../../layout/$(TOP_LAYOUT).gds ]; then \
-		$(KLAYOUT) -e ../../layout/$(TOP_LAYOUT).gds; \
-	else \
-		$(KLAYOUT) -e; \
-	fi
+	@$(MAKE) --no-print-directory open_klayout
 	@echo "Layout editing session complete"
 	@if [ -n "$(PARENT_OUTPUT_DIR)" ]; then \
 		echo "Exporting to parent..."; \

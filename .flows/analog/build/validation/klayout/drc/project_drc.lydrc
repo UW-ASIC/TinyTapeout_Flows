@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<klayout-macro>
+ <description>Project DRC: sky130, all rule groups</description>
+ <version/>
+ <category>drc</category>
+ <prolog/>
+ <epilog/>
+ <doc/>
+ <autorun>false</autorun>
+ <autorun-early>false</autorun-early>
+ <shortcut/>
+ <show-in-menu>true</show-in-menu>
+ <group-name>drc_scripts</group-name>
+ <menu-path>tools_menu.drc.end</menu-path>
+ <interpreter>dsl</interpreter>
+ <dsl-interpreter-name>drc-dsl-xml</dsl-interpreter-name>
+ <text>
+# Full sky130 DRC on the layout open in KLayout (Tools > DRC menu).
+#
+# Runs the PDK's deck (sky130A_mr.drc, found on KLAYOUT_PATH) on the cell shown
+# in the current view, with all rule groups on: FEOL, BEOL and off-grid. Without
+# them the deck checks nothing. Unsaved edits are included.
+# The report is saved as build/validation/reports/(cell)_drc.lyrdb and opens in
+# the Marker Browser. Same deck and settings as `make drc`.
+#
+# Menu entry comes from build/validation/klayout being on KLAYOUT_PATH, which
+# `make layout` (build/layout) and `make drc_view` / `make lvs_view` set up.
+#
+# Local variables are prefixed prj_ because the PDK deck is evaluated in this
+# scope, so a local with the same name as a DRC engine method would hide it.
+require "fileutils"
+
+prj_cv = RBA::CellView::active
+raise "Open a layout first" unless prj_cv.is_valid?
+
+prj_deck = ENV["KLAYOUT_PATH"].to_s.split(":").map { |p| File.join(p, "drc", "sky130A_mr.drc") }.find { |f| File.exist?(f) }
+raise "sky130A_mr.drc not found on KLAYOUT_PATH. Start KLayout from the nix shell with make layout." unless prj_deck
+
+prj_vdir = $validation_dir
+if prj_vdir.nil?
+  raise "Save the layout first" if prj_cv.filename.to_s.empty?
+  prj_vdir = File.expand_path("../build/validation", File.dirname(prj_cv.filename))
+end
+FileUtils.mkdir_p(File.join(prj_vdir, "reports"))
+
+prj_saved = [$feol, $beol, $offgrid, $report]
+$feol = "true"
+$beol = "true"
+$offgrid = "true"
+$report = File.join(prj_vdir, "reports", prj_cv.cell_name + "_drc.lyrdb")
+begin
+  instance_eval(File.read(prj_deck), prj_deck)
+ensure
+  $feol, $beol, $offgrid, $report = prj_saved
+end
+</text>
+</klayout-macro>

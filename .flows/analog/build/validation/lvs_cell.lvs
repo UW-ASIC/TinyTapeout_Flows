@@ -1,0 +1,20 @@
+# Run the PDK's LVS deck (sky130.lvs) on one cell of a GDS file. Used by `make lvs`.
+#
+# The deck loads the layout itself with source($input), which takes the file's only
+# top cell and stops when there are several, e.g. while a sub-cell is drawn but not
+# yet placed. This does what the Tools > LVS menu entry (klayout/lvs/project_lvs.lylvs)
+# does instead: load the named cell, then run the unchanged deck.
+#
+# usage: klayout -b -r lvs_cell.lvs -rd lvs_deck=<sky130.lvs> -rd input=<gds>
+#          -rd top_cell=<cell> plus the deck's own options (schematic, report, ...)
+#
+# Local variables are prefixed prj_ because the deck is evaluated in this scope: a
+# local named e.g. `netlist` would hide the LVS engine's netlist method.
+
+source($input, $top_cell)
+
+# The deck would otherwise call source($input) again and replace the cell chosen above.
+$input = nil
+
+prj_deck = $lvs_deck
+instance_eval(File.read(prj_deck), prj_deck)

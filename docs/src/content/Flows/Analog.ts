@@ -38,7 +38,7 @@ cd .flows/analog/build/layout
 make layout
 \`\`\`
 
-*   **Initialize**: \`make init_tinytapeout\` (Creates a TinyTapeout-compatible template).
+*   **Initialize**: \`make init_tinytapeout\` (Creates a TinyTapeout-compatible template, and sets \`LVS_SUB = VGND\`, Tiny Tapeout's ground net, for LVS).
 *   **Convert**: \`make mag2gds\` (Converts Magic files to GDSII).
 
 ## 5. Validation
@@ -49,6 +49,10 @@ cd .flows/analog/build/validation
 make drc
 make lvs
 \`\`\`
+
+*   **A sub-cell on its own**: \`make lvs CELL=nchain\` compares layout cell \`nchain\` with \`schematics/nchain.sch\` (or add \`TOP_SCHEMATIC=<name>\`); \`make drc CELL=nchain\` works too.
+*   **From KLayout**: \`make layout\` opens the layout with Tools → DRC and Tools → LVS entries that run the same checks on the layout as it is in KLayout, unsaved edits included. **Project LVS: choose schematic…** compares the cell you are viewing with a schematic you pick, e.g. a sub-block on its own.
+*   **Details**: the settings (\`TOP_LAYOUT\`, \`TOP_SCHEMATIC\`, \`LVS_SUB\` in \`build/config.mk\`), hierarchical schematics and what the checks miss are in \`build/validation/README.md\`.
 
 ## ASAP7 (7 nm, schematics and simulation)
 The shell uses SkyWater sky130 by default. For learning FinFET design, a project can switch to [ASAP7](https://github.com/The-OpenROAD-Project/asap7_pdk_r1p7), a predictive 7 nm PDK, through [OSNAP7](https://github.com/sunezh/OSNAP7). The shell fetches OSNAP7 itself, on Linux and in the macOS container alike.
