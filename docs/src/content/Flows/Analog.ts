@@ -50,6 +50,7 @@ make drc
 make lvs
 \`\`\`
 
+*   **DRC runs three checks**: the PDK's KLayout deck, which covers only part of the sky130 rules, Magic with its full rule set (latch-up tap distance, contact, poly and implant rules), and Magic's antenna check (how much wiring may connect to a transistor gate, layer by layer). All three go into one report, \`reports/<cell>_drc.lyrdb\`, with the categories \`klayout\`, \`magic\` and \`antenna\`.
 *   **A sub-cell on its own**: \`make lvs CELL=nchain\` compares layout cell \`nchain\` with \`schematics/nchain.sch\` (or add \`TOP_SCHEMATIC=<name>\`); \`make drc CELL=nchain\` works too.
 *   **From KLayout**: \`make layout\` opens the layout with Tools → DRC and Tools → LVS entries that run the same checks on the layout as it is in KLayout, unsaved edits included. **Project LVS: choose schematic…** compares the cell you are viewing with a schematic you pick, e.g. a sub-block on its own.
 *   **Details**: the settings (\`TOP_LAYOUT\`, \`TOP_SCHEMATIC\`, \`LVS_SUB\` in \`build/config.mk\`), hierarchical schematics and what the checks miss are in \`build/validation/README.md\`.

@@ -17,7 +17,8 @@ NETLIST_FILE = ../schematic/spice/$(TOP_LAYOUT).spice
 
 help:
 	@echo "Available targets:"
-	@echo "  drc                - KLayout DRC on cell $(CELL) of layout/$(TOP_LAYOUT).gds (all sky130 rules)"
+	@echo "  drc                - DRC on cell $(CELL) of layout/$(TOP_LAYOUT).gds: KLayout deck, Magic DRC and"
+	@echo "                       Magic antenna check, one report"
 	@echo "  lvs                - Netlist schematics/$(TOP_SCHEMATIC).sch and run KLayout LVS against cell $(CELL)"
 	@echo "  lvs_netlist        - Only regenerate the LVS netlist from schematics/$(TOP_SCHEMATIC).sch"
 	@echo "  drc_view           - Open the layout in KLayout with the DRC results"
@@ -37,11 +38,25 @@ help:
 	@echo "  clean              - Clean all verification files"
 	@echo "  help               - Show this help message"
 
-# KLayout DRC / LVS on cell $(CELL) of the GDS layout (layout/$(TOP_LAYOUT).gds)
+# DRC / LVS on cell $(CELL) of the GDS layout (layout/$(TOP_LAYOUT).gds)
 #
 # Uses the PDK's own rule decks in $(PDK_ROOT)/$(PDK)/libs.tech/klayout. Reports
 # go to ./reports/, named after the cell, and open in KLayout with
 # `make drc_view` / `make lvs_view`.
+#
+# DRC runs three checks and merges their results into one report: the KLayout
+# deck (sky130A_mr.drc), which covers only part of the sky130 rules, then Magic
+# with its full rule set (magic_drc.tcl, using the PDK's sky130A.tech), then
+# Magic's antenna check (magic_antenna.tcl, with the antenna rules of the same
+# file). Magic adds e.g. the latch-up tap distance and the contact, poly and
+# implant rules; KLayout checks the GDS file as written (off-grid coordinates,
+# angles), which Magic reads onto its own grid. Magic gets the cell flattened by
+# KLayout (check_cell.py writes it, with flat=), because it reads the layers
+# of each cell of a GDS file on their own: an n-well drawn in a parent cell
+# would be missing in the cells placed under it. drc_merge.py combines the
+# results (categories klayout.*, magic.* and antenna.*). GDS=<file> checks
+# another GDS file; the Tools > DRC menu entry passes a temporary copy of the
+# layout in memory that way.
 #
 # Both check the cell $(CELL) and everything placed in it, so the GDS may hold
 # other top cells (check_cell.py names them). DRC passes the cell to the deck as
@@ -76,6 +91,11 @@ GDS           = $(abspath ../../layout/$(TOP_LAYOUT).gds)
 SCHEMATIC     = $(abspath ../../schematics/$(TOP_SCHEMATIC).sch)
 REPORTS       = $(CURDIR)/reports
 DRC_REPORT    = $(REPORTS)/$(CELL)_drc.lyrdb
+DRC_KLAYOUT   = $(REPORTS)/$(CELL)_drc_klayout.lyrdb
+DRC_MAGIC     = $(REPORTS)/$(CELL)_drc_magic.txt
+DRC_ANTENNA   = $(REPORTS)/$(CELL)_drc_antenna.txt
+DRC_FLAT      = $(REPORTS)/$(CELL)_drc_flat.gds
+MAGICRC       = $(PDK_ROOT)/$(PDK)/libs.tech/magic/$(PDK).magicrc
 LVS_REPORT    = $(REPORTS)/$(CELL)_lvs.lvsdb
 LVS_NETLIST   = $(REPORTS)/$(CELL)_lvs.spice
 RES_DL       ?= 0
@@ -84,14 +104,28 @@ CHECK_CELL    = $(KLAYOUT) -b -r check_cell.py -rd gds="$(GDS)" -rd cell="$(CELL
 drc:
 	@$(CHECK_PDK)
 	@test -f "$(GDS)" || { echo "Layout not found: $(GDS)"; exit 1; }
-	@$(CHECK_CELL)
 	@mkdir -p $(REPORTS)
+	@rm -f "$(DRC_REPORT)" "$(DRC_KLAYOUT)" "$(DRC_MAGIC)" "$(DRC_ANTENNA)" "$(DRC_FLAT)"
+	@$(CHECK_CELL) -rd flat="$(DRC_FLAT)"
 	@echo "Running KLayout DRC on cell $(CELL) of $(GDS) ..."
 	@$(KLAYOUT) -b -r $(KLAYOUT_DECKS)/drc/sky130A_mr.drc \
-		-rd input="$(GDS)" -rd top_cell="$(CELL)" -rd report="$(DRC_REPORT)" \
+		-rd input="$(GDS)" -rd top_cell="$(CELL)" -rd report="$(DRC_KLAYOUT)" \
 		-rd feol=true -rd beol=true -rd offgrid=true \
 		> $(REPORTS)/$(CELL)_drc.log 2>&1 \
-		|| { echo "DRC run failed, see $(REPORTS)/$(CELL)_drc.log"; exit 1; }
+		|| { echo "KLayout DRC run failed, see $(REPORTS)/$(CELL)_drc.log"; exit 1; }
+	@echo "Running Magic DRC on cell $(CELL) ..."
+	@cd $(REPORTS) && GDS="$(DRC_FLAT)" CELL="$(CELL)" OUT="$(DRC_MAGIC)" \
+		$(MAGIC) -dnull -noconsole -rcfile $(MAGICRC) $(CURDIR)/magic_drc.tcl \
+		< /dev/null > $(REPORTS)/$(CELL)_drc_magic.log 2>&1 && test -f "$(DRC_MAGIC)" \
+		|| { echo "Magic DRC run failed, see $(REPORTS)/$(CELL)_drc_magic.log"; exit 1; }
+	@echo "Running Magic antenna check on cell $(CELL) ..."
+	@cd $(REPORTS) && GDS="$(DRC_FLAT)" CELL="$(CELL)" OUT="$(DRC_ANTENNA)" \
+		$(MAGIC) -dnull -noconsole -rcfile $(MAGICRC) $(CURDIR)/magic_antenna.tcl \
+		< /dev/null > $(REPORTS)/$(CELL)_drc_antenna.log 2>&1 && test -f "$(DRC_ANTENNA)" \
+		|| { echo "Magic antenna check failed, see $(REPORTS)/$(CELL)_drc_antenna.log"; exit 1; }
+	@$(KLAYOUT) -b -r drc_merge.py -rd klayout="$(DRC_KLAYOUT)" -rd magic="$(DRC_MAGIC)" \
+		-rd antenna="$(DRC_ANTENNA)" -rd out="$(DRC_REPORT)"
+	@rm -f "$(DRC_KLAYOUT)" "$(DRC_MAGIC)" "$(DRC_ANTENNA)" "$(DRC_FLAT)"
 	@python3 drc_summary.py "$(DRC_REPORT)"
 
 lvs_netlist:
